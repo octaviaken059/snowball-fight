@@ -1,0 +1,6 @@
+{
+  "devDependencies": {
+    "puppeteer": "^24.37.2",
+    "puppeteer-core": "^24.37.2"
+  }
+}

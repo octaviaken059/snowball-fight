@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            width: 1200px;
+            height: 800px;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px;
+        }
+        .title {
+            font-size: 48px;
+            color: white;
+            text-shadow: 3px 3px 6px rgba(0,0,0,0.5);
+            margin-bottom: 30px;
+        }
+        .game-showcase {
+            display: flex;
+            gap: 30px;
+            align-items: center;
+        }
+        .game-screen {
+            width: 800px;
+            height: 600px;
+            background: linear-gradient(180deg, #87CEEB 0%, #E0F6FF 50%, #FFFFFF 50%, #F0F8FF 100%);
+            border-radius: 10px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+            position: relative;
+            overflow: hidden;
+        }
+        /* 雪地场景 */
+        .snow-ground {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 200px;
+            background: linear-gradient(180deg, #F0F8FF 0%, #FFFFFF 100%);
+        }
+        .snow-hill {
+            position: absolute;
+            bottom: 150px;
+            width: 100%;
+            height: 100px;
+            background: #F0F8FF;
+            border-radius: 50% 50% 0 0;
+        }
+        /* 玩家雪人 */
+        .player {
+            position: absolute;
+            left: 80px;
+            bottom: 180px;
+            width: 60px;
+            height: 80px;
+        }
+        .snowman-body {
+            width: 50px;
+            height: 50px;
+            background: white;
+            border-radius: 50%;
+            position: absolute;
+            bottom: 0;
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.2);
+        }
+        .snowman-head {
+            width: 36px;
+            height: 36px;
+            background: white;
+            border-radius: 50%;
+            position: absolute;
+            top: 0;
+            left: 7px;
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.2);
+        }
+        .eye {
+            width: 6px;
+            height: 6px;
+            background: black;
+            border-radius: 50%;
+            position: absolute;
+            top: 12px;
+        }
+        .eye.left { left: 8px; }
+        .eye.right { left: 22px; }
+        .nose {
+            width: 0;
+            height: 0;
+            border-left: 8px solid #FF6600;
+            border-top: 4px solid transparent;
+            border-bottom: 4px solid transparent;
+            position: absolute;
+            top: 18px;
+            left: 18px;
+        }
+        .hat {
+            width: 30px;
+            height: 15px;
+            background: #333;
+            position: absolute;
+            top: -8px;
+            left: 3px;
+            border-radius: 2px;
+        }
+        .hat-top {
+            width: 20px;
+            height: 20px;
+            background: #333;
+            position: absolute;
+            top: -20px;
+            left: 8px;
+            border-radius: 2px;
+        }
+        .scarf {
+            width: 40px;
+            height: 8px;
+            background: #FF0000;
+            position: absolute;
+            top: 32px;
+            left: 5px;
+            border-radius: 2px;
+        }
+        /* 敌人 */
+        .enemy {
+            position: absolute;
+            right: 150px;
+            bottom: 200px;
+            width: 50px;
+            height: 60px;
+        }
+        .enemy-body {
+            width: 40px;
+            height: 40px;
+            background: #8B4513;
+            border-radius: 50%;
+            position: absolute;
+            bottom: 0;
+        }
+        .enemy-head {
+            width: 30px;
+            height: 30px;
+            background: #DEB887;
+            border-radius: 50%;
+            position: absolute;
+            top: 0;
+            left: 5px;
+        }
+        .enemy-eye {
+            width: 5px;
+            height: 5px;
+            background: #FF0000;
+            border-radius: 50%;
+            position: absolute;
+            top: 10px;
+        }
+        .enemy-eye.left { left: 7px; }
+        .enemy-eye.right { left: 18px; }
+        /* 雪球 */
+        .snowball {
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            background: white;
+            border-radius: 50%;
+            left: 150px;
+            bottom: 220px;
+            box-shadow: 1px 1px 3px rgba(0,0,0,0.3);
+        }
+        /* UI元素 */
+        .ui-score {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            font-size: 24px;
+            color: #000;
+            font-weight: bold;
+        }
+        .ui-highscore {
+            position: absolute;
+            top: 50px;
+            left: 20px;
+            font-size: 18px;
+            color: #000;
+        }
+        .ui-wave {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            font-size: 24px;
+            color: #000;
+            font-weight: bold;
+        }
+        .ui-lives {
+            position: absolute;
+            top: 50px;
+            right: 20px;
+            font-size: 24px;
+        }
+        .ui-combo {
+            position: absolute;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 32px;
+            color: #FF6600;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        /* 道具 */
+        .powerup {
+            position: absolute;
+            font-size: 32px;
+        }
+        .powerup.rapid { top: 300px; left: 400px; }
+        .powerup.explosive { top: 350px; left: 500px; }
+        .powerup.heal { top: 250px; left: 300px; }
+        /* 雪花效果 */
+        .snowflake {
+            position: absolute;
+            color: white;
+            font-size: 20px;
+            opacity: 0.6;
+            animation: fall 3s linear infinite;
+        }
+        @keyframes fall {
+            from { transform: translateY(-20px); }
+            to { transform: translateY(620px); }
+        }
+        .features {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            color: white;
+        }
+        .feature-item {
+            background: rgba(255,255,255,0.15);
+            padding: 15px 20px;
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+            font-size: 18px;
+        }
+        .feature-item h3 {
+            margin-bottom: 5px;
+            color: #FFD700;
+        }
+        .controls {
+            margin-top: 30px;
+            display: flex;
+            gap: 20px;
+            color: white;
+        }
+        .control-box {
+            background: rgba(0,0,0,0.3);
+            padding: 15px 25px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        .control-box h4 {
+            color: #87CEEB;
+            margin-bottom: 8px;
+        }
+        .powerup-demo {
+            display: inline-block;
+            margin: 0 10px;
+            text-align: center;
+        }
+        .powerup-demo .icon {
+            font-size: 36px;
+            display: block;
+        }
+        .powerup-demo .name {
+            font-size: 14px;
+            color: #FFD700;
+        }
+    </style>
+</head>
+<body>
+    <div class="title">❄️ 雪球大战 Snowball Fight ❄️</div>
+    
+    <div class="game-showcase">
+        <div class="game-screen">
+            <!-- 背景 -->
+            <div class="snow-hill"></div>
+            <div class="snow-ground"></div>
+            
+            <!-- 雪花 -->
+            <div class="snowflake" style="left: 10%; animation-delay: 0s;">❄</div>
+            <div class="snowflake" style="left: 25%; animation-delay: 0.5s; font-size: 15px;">❅</div>
+            <div class="snowflake" style="left: 40%; animation-delay: 1s;">❄</div>
+            <div class="snowflake" style="left: 60%; animation-delay: 1.5s; font-size: 18px;">❅</div>
+            <div class="snowflake" style="left: 75%; animation-delay: 2s;">❄</div>
+            <div class="snowflake" style="left: 90%; animation-delay: 2.5s; font-size: 14px;">❅</div>
+            
+            <!-- UI -->
+            <div class="ui-score">🎯 得分: 1280</div>
+            <div class="ui-highscore">📈 最高: 2560</div>
+            <div class="ui-wave">🌊 波次: 5</div>
+            <div class="ui-lives">❤️❤️❤️</div>
+            <div class="ui-combo">8 连击! 🔥</div>
+            
+            <!-- 玩家 -->
+            <div class="player">
+                <div class="hat-top"></div>
+                <div class="hat"></div>
+                <div class="snowman-head">
+                    <div class="eye left"></div>
+                    <div class="eye right"></div>
+                    <div class="nose"></div>
+                </div>
+                <div class="scarf"></div>
+                <div class="snowman-body"></div>
+            </div>
+            
+            <!-- 雪球 -->
+            <div class="snowball"></div>
+            
+            <!-- 敌人 -->
+            <div class="enemy">
+                <div class="enemy-head">
+                    <div class="enemy-eye left"></div>
+                    <div class="enemy-eye right"></div>
+                </div>
+                <div class="enemy-body"></div>
+            </div>
+            
+            <!-- 道具 -->
+            <div class="powerup rapid">⚡</div>
+            <div class="powerup explosive">💥</div>
+            <div class="powerup heal">❤️</div>
+        </div>
+        
+        <div class="features">
+            <div class="feature-item">
+                <h3>🎮 核心玩法</h3>
+                <div>发射雪球击败敌人，保卫家园！</div>
+            </div>
+            <div class="feature-item">
+                <h3>🔥 连击系统</h3>
+                <div>连续击中获取更高分数</div>
+            </div>
+            <div class="feature-item">
+                <h3>🎁 道具系统</h3>
+                <div>
+                    <span class="powerup-demo"><span class="icon">⚡</span><span class="name">快速射击</span></span>
+                    <span class="powerup-demo"><span class="icon">💥</span><span class="name">爆炸雪球</span></span>
+                    <span class="powerup-demo"><span class="icon">❤️</span><span class="name">生命恢复</span></span>
+                </div>
+            </div>
+            <div class="feature-item">
+                <h3>🎵 音频系统</h3>
+                <div>背景音乐 + 完整音效</div>
+            </div>
+            <div class="feature-item">
+                <h3>📱 移动端支持</h3>
+                <div>触摸控制完美适配</div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="controls">
+        <div class="control-box">
+            <h4>键盘操作</h4>
+            <div>⬅️ ➡️ 移动</div>
+            <div>SPACE 发射</div>
+            <div>P 暂停</div>
+        </div>
+        <div class="control-box">
+            <h4>触摸操作</h4>
+            <div>左半边滑动移动</div>
+            <div>右半边点击发射</div>
+        </div>
+        <div class="control-box">
+            <h4>游戏特性</h4>
+            <div>✨ 粒子特效</div>
+            <div>💾 进度保存</div>
+            <div>🌊 无限波次</div>
+        </div>
+    </div>
+</body>
+</html>

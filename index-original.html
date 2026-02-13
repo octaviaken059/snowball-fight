@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>雪球大战 - Snowball Fight</title>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            font-family: 'Arial', sans-serif;
+        }
+        #game-container {
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        .game-info {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            text-align: center;
+            z-index: 100;
+        }
+        .game-info h1 {
+            margin: 0;
+            font-size: 24px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+    </style>
+</head>
+<body>
+    <div class="game-info">
+        <h1>❄️ 雪球大战 Snowball Fight ❄️</h1>
+    </div>
+    <div id="game-container"></div>
+
+    <script>
+        // 游戏配置
+        const config = {
+            type: Phaser.AUTO,
+            width: 800,
+            height: 600,
+            backgroundColor: '#87CEEB',
+            physics: {
+                default: 'arcade',
+                arcade: {
+                    gravity: { y: 300 },
+                    debug: false
+                }
+            },
+            scene: {
+                preload: preload,
+                create: create,
+                update: update
+            },
+            parent: 'game-container'
+        };
+
+        // 创建游戏实例
+        const game = new Phaser.Game(config);
+
+        let player;
+        let snowballs;
+        let targets;
+        let score = 0;
+        let scoreText;
+        let gameOver = false;
+        let gameStarted = false;
+        let cursors;
+        let spaceKey;
+        let lastFired = 0;
+        let wave = 1;
+        let waveText;
+        let startButton;
+        let restartButton;
+        let highScore = 0;
+        let highScoreText;
+
+        function preload() {
+            // 创建程序生成的资源（无需外部图片）
+            this.load.setBaseURL('');
+        }
+
+        function create() {
+            // 创建雪地背景
+            const graphics = this.add.graphics();
+            
+            // 天空渐变
+            graphics.fillGradientStyle(0x87CEEB, 0x87CEEB, 0xE0F6FF, 0xE0F6FF, 1);
+            graphics.fillRect(0, 0, 800, 400);
+            
+            // 雪地
+            graphics.fillStyle(0xFFFFFF, 1);
+            graphics.fillRect(0, 400, 800, 200);
+            
+            // 添加雪坡
+            graphics.fillStyle(0xF0F8FF, 1);
+            graphics.beginPath();
+            graphics.moveTo(0, 450);
+            graphics.lineTo(200, 400);
+            graphics.lineTo(400, 420);
+            graphics.lineTo(600, 380);
+            graphics.lineTo(800, 400);
+            graphics.lineTo(800, 600);
+            graphics.lineTo(0, 600);
+            graphics.closePath();
+            graphics.fill();
+
+            // 创建玩家（雪人）
+            player = this.add.container(100, 450);
+            
+            // 雪人身子
+            const body = this.add.circle(0, 20, 25, 0xFFFFFF);
+            const head = this.add.circle(0, -15, 18, 0xFFFFFF);
+            
+            // 眼睛
+            const eye1 = this.add.circle(-6, -18, 3, 0x000000);
+            const eye2 = this.add.circle(6, -18, 3, 0x000000);
+            
+            // 鼻子（胡萝卜）
+            const nose = this.add.triangle(0, -12, -5, 0, 10, 0, -5, 4, 0xFF6600);
+            
+            // 帽子
+            const hat = this.add.rectangle(0, -30, 30, 15, 0x333333);
+            const hatTop = this.add.rectangle(0, -40, 20, 20, 0x333333);
+            
+            // 围巾
+            const scarf = this.add.rectangle(0, 0, 40, 8, 0xFF0000);
+            
+            player.add([body, head, eye1, eye2, nose, scarf, hat, hatTop]);
+            
+            // 物理属性
+            this.physics.world.enable(player);
+            player.body.setCollideWorldBounds(true);
+            player.body.setGravityY(0);
+
+            // 创建雪球组
+            snowballs = this.physics.add.group({
+                defaultKey: 'snowball',
+                maxSize: 10
+            });
+
+            // 创建目标组（敌人）
+            targets = this.physics.add.group();
+            
+            // 生成敌人
+            for (let i = 0; i < 5; i++) {
+                createTarget(this, 600 + i * 50, 350 + Math.random() * 100);
+            }
+
+            // 创建雪球图形
+            const snowballGraphics = this.make.graphics({x: 0, y: 0, add: false});
+            snowballGraphics.fillStyle(0xFFFFFF, 1);
+            snowballGraphics.fillCircle(8, 8, 8);
+            snowballGraphics.generateTexture('snowball', 16, 16);
+
+            // 分数显示
+            scoreText = this.add.text(16, 16, '得分: 0', {
+                fontSize: '24px',
+                fill: '#000',
+                fontFamily: 'Arial'
+            });
+
+            // 最高分显示
+            highScoreText = this.add.text(16, 50, '最高分: 0', {
+                fontSize: '18px',
+                fill: '#000',
+                fontFamily: 'Arial'
+            });
+
+            // 波次显示
+            waveText = this.add.text(600, 16, '波次: 1', {
+                fontSize: '24px',
+                fill: '#000',
+                fontFamily: 'Arial'
+            });
+
+            // 创建粒子纹理
+            const particleGraphics = this.add.graphics();
+            particleGraphics.fillStyle(0xFFFFFF, 1);
+            particleGraphics.fillCircle(4, 4, 4);
+            particleGraphics.generateTexture('particle', 8, 8);
+            particleGraphics.destroy();
+
+            // 创建雪花粒子效果
+            this.snowParticles = this.add.particles(0, 0, 'particle', {
+                x: { min: 0, max: 800 },
+                y: -10,
+                lifespan: 4000,
+                speedY: { min: 50, max: 100 },
+                speedX: { min: -20, max: 20 },
+                scale: { min: 0.3, max: 0.8 },
+                alpha: { min: 0.3, max: 0.6 },
+                quantity: 2,
+                frequency: 200
+            });
+
+            // 开始界面
+            showStartScreen(this);
+
+            // 键盘控制
+            cursors = this.input.keyboard.createCursorKeys();
+            spaceKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
+
+            // 碰撞检测
+            this.physics.add.overlap(snowballs, targets, hitTarget, null, this);
+        }
+
+        function showStartScreen(scene) {
+            // 半透明背景
+            const bg = scene.add.rectangle(400, 300, 800, 600, 0x000000, 0.7);
+            
+            // 标题
+            const title = scene.add.text(400, 200, '❄️ 雪球大战 ❄️', {
+                fontSize: '48px',
+                fill: '#fff',
+                fontFamily: 'Arial',
+                fontStyle: 'bold'
+            }).setOrigin(0.5);
+
+            // 说明文字
+            const instructions = scene.add.text(400, 300, 
+                '← → 移动\n空格键 发射雪球\n\n击败敌人获得分数！', {
+                fontSize: '20px',
+                fill: '#fff',
+                fontFamily: 'Arial',
+                align: 'center'
+            }).setOrigin(0.5);
+
+            // 开始按钮
+            startButton = scene.add.rectangle(400, 450, 200, 60, 0x4CAF50);
+            startButton.setInteractive();
+            
+            const buttonText = scene.add.text(400, 450, '开始游戏', {
+                fontSize: '28px',
+                fill: '#fff',
+                fontFamily: 'Arial'
+            }).setOrigin(0.5);
+
+            startButton.on('pointerdown', () => {
+                gameStarted = true;
+                bg.destroy();
+                title.destroy();
+                instructions.destroy();
+                startButton.destroy();
+                buttonText.destroy();
+                startWave(scene, 1);
+            });
+
+            startButton.on('pointerover', () => {
+                startButton.setFillStyle(0x45a049);
+            });
+
+            startButton.on('pointerout', () => {
+                startButton.setFillStyle(0x4CAF50);
+            });
+        }
+
+        function createTarget(scene, x, y) {
+            const target = scene.add.container(x, y);
+            
+            // 敌人身体
+            const body = scene.add.circle(0, 15, 20, 0x8B4513);
+            const head = scene.add.circle(0, -10, 15, 0xDEB887);
+            
+            // 愤怒的眼睛
+            const eye1 = scene.add.circle(-5, -12, 3, 0xFF0000);
+            const eye2 = scene.add.circle(5, -12, 3, 0xFF0000);
+            const pupil1 = scene.add.circle(-5, -12, 1, 0x000000);
+            const pupil2 = scene.add.circle(5, -12, 1, 0x000000);
+            
+            // 武器
+            const weapon = scene.add.rectangle(20, 5, 30, 6, 0x666666);
+            
+            target.add([body, head, eye1, eye2, pupil1, pupil2, weapon]);
+            
+            scene.physics.world.enable(target);
+            target.body.setCollideWorldBounds(true);
+            target.body.setBounce(1);
+            target.body.setVelocityX(-50 - Math.random() * 50 - (wave * 10));
+            
+            targets.add(target);
+        }
+
+        function startWave(scene, waveNum) {
+            wave = waveNum;
+            waveText.setText('波次: ' + wave);
+            
+            // 根据波次生成敌人
+            const enemyCount = 3 + wave * 2;
+            for (let i = 0; i < enemyCount; i++) {
+                scene.time.delayedCall(i * 500, () => {
+                    createTarget(scene, 750 + i * 30, 350 + Math.random() * 100);
+                });
+            }
+            
+            // 波次完成检查
+            scene.time.addEvent({
+                delay: 1000,
+                callback: checkWaveComplete,
+                callbackScope: scene,
+                loop: true
+            });
+        }
+
+        function checkWaveComplete() {
+            if (gameOver || !gameStarted) return;
+            
+            if (targets.countActive() === 0) {
+                // 波次完成，开始下一波
+                this.time.delayedCall(2000, () => {
+                    if (!gameOver) {
+                        startWave(this, wave + 1);
+                    }
+                });
+            }
+        }
+
+        function update(time) {
+            if (gameOver || !gameStarted) return;
+
+            // 左右移动
+            if (cursors.left.isDown) {
+                player.body.setVelocityX(-200);
+            } else if (cursors.right.isDown) {
+                player.body.setVelocityX(200);
+            } else {
+                player.body.setVelocityX(0);
+            }
+
+            // 发射雪球
+            if (spaceKey.isDown && time > lastFired) {
+                fireSnowball(this, time);
+            }
+
+            // 限制玩家移动范围
+            player.x = Phaser.Math.Clamp(player.x, 50, 400);
+
+            // 清理超出边界的雪球
+            snowballs.children.each(function(snowball) {
+                if (snowball.active && snowball.x > 850) {
+                    snowballs.killAndHide(snowball);
+                }
+            });
+
+            // 敌人移动动画和检查碰撞
+            targets.children.each(function(target) {
+                if (target.active) {
+                    target.y += Math.sin(time / 500) * 0.5;
+                    
+                    // 检查是否到达玩家位置
+                    if (target.x < 150) {
+                        gameOver = true;
+                        showGameOver(this);
+                    }
+                }
+            });
+        }
+
+        function showGameOver(scene) {
+            // 更新最高分
+            if (score > highScore) {
+                highScore = score;
+                highScoreText.setText('最高分: ' + highScore);
+            }
+
+            // 半透明背景
+            const bg = scene.add.rectangle(400, 300, 800, 600, 0x000000, 0.8);
+            
+            // 游戏结束文字
+            const gameOverText = scene.add.text(400, 200, '游戏结束', {
+                fontSize: '48px',
+                fill: '#ff4444',
+                fontFamily: 'Arial',
+                fontStyle: 'bold'
+            }).setOrigin(0.5);
+
+            // 最终得分
+            const finalScore = scene.add.text(400, 280, '最终得分: ' + score, {
+                fontSize: '28px',
+                fill: '#fff',
+                fontFamily: 'Arial'
+            }).setOrigin(0.5);
+
+            // 波次
+            const finalWave = scene.add.text(400, 330, '通过波次: ' + wave, {
+                fontSize: '24px',
+                fill: '#fff',
+                fontFamily: 'Arial'
+            }).setOrigin(0.5);
+
+            // 重新开始按钮
+            restartButton = scene.add.rectangle(400, 450, 200, 60, 0x2196F3);
+            restartButton.setInteractive();
+            
+            const buttonText = scene.add.text(400, 450, '重新开始', {
+                fontSize: '28px',
+                fill: '#fff',
+                fontFamily: 'Arial'
+            }).setOrigin(0.5);
+
+            restartButton.on('pointerdown', () => {
+                location.reload();
+            });
+
+            restartButton.on('pointerover', () => {
+                restartButton.setFillStyle(0x1e88e5);
+            });
+
+            restartButton.on('pointerout', () => {
+                restartButton.setFillStyle(0x2196F3);
+            });
+        }
+
+        function fireSnowball(scene, time) {
+            const snowball = snowballs.get(player.x + 30, player.y - 10);
+            
+            if (snowball) {
+                snowball.setActive(true);
+                snowball.setVisible(true);
+                snowball.setTexture('snowball');
+                snowball.body.setVelocityX(400);
+                snowball.body.setVelocityY(-100 + Math.random() * 50);
+                snowball.body.setGravityY(100);
+                
+                lastFired = time + 300;
+            }
+        }
+
+        function hitTarget(snowball, target) {
+            if (!snowball.active || !target.active) return;
+            
+            snowball.setActive(false);
+            snowball.setVisible(false);
+            
+            target.setActive(false);
+            target.setVisible(false);
+            
+            // 爆炸粒子效果
+            const explosionParticles = this.add.particles(target.x, target.y, 'particle', {
+                speed: { min: 100, max: 200 },
+                scale: { start: 1, end: 0 },
+                alpha: { start: 1, end: 0 },
+                lifespan: 500,
+                quantity: 15,
+                tint: [0xFFFFFF, 0x87CEEB, 0xB0E0E6],
+                emitting: false
+            });
+            explosionParticles.explode();
+            
+            // 延迟销毁粒子发射器
+            this.time.delayedCall(600, () => {
+                explosionParticles.destroy();
+            });
+            
+            score += 10;
+            scoreText.setText('得分: ' + score);
+        }
+    </script>
+</body>
+</html>
